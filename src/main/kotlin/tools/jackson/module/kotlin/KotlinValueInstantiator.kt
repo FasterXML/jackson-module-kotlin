@@ -13,6 +13,7 @@ import tools.jackson.databind.deser.bean.PropertyValueBuffer
 import tools.jackson.databind.deser.std.StdValueInstantiator
 import tools.jackson.databind.exc.InvalidNullException
 import java.lang.reflect.TypeVariable
+import kotlin.reflect.KParameter
 import kotlin.reflect.KType
 import kotlin.reflect.KTypeProjection
 import kotlin.reflect.jvm.javaType
@@ -87,18 +88,15 @@ internal class KotlinValueInstantiator(
                 if (propType.requireEmptyValue()) {
                     paramVal = valueDeserializer!!.getEmptyValue(ctxt)
                 } else {
-                    val pname = jsonProp.name
                     val isMissingAndRequired = isMissing && jsonProp.isRequired
 
                     // Since #310 reported that the calculation cost is high, isGenericTypeVar is determined last.
                     if (isMissingAndRequired || (!paramType.isMarkedNullable && !paramType.isGenericTypeVar())) {
-                        throw KotlinInvalidNullException(
-                            paramDef.name,
-                            this.valueClass,
-                            ctxt.parser,
-                            "Instantiation of ${this.valueTypeDesc} value failed for JSON property $pname due to missing (therefore NULL) value for creator parameter ${paramDef.name} which is a non-nullable type",
-                            jsonProp.fullName,
-                        ).wrapWithPath(this.valueClass, pname)
+                        val exc = invalidNullException(ctxt, paramDef, jsonProp)
+                        // gh-875: let DeserializationProblemHandlers provide the instance.
+                        return ctxt.handleInstantiationProblem(valueClass, null, exc)
+                            // Not reused, to make it easy to detect a handler wrongly returning null.
+                            ?: throw invalidNullException(ctxt, paramDef, jsonProp)
                     }
                 }
             }
@@ -110,6 +108,18 @@ internal class KotlinValueInstantiator(
 
         return valueCreator.callBy(bucket)
     }
+
+    private fun invalidNullException(
+        ctxt: DeserializationContext,
+        paramDef: KParameter,
+        jsonProp: SettableBeanProperty,
+    ) = KotlinInvalidNullException(
+        paramDef.name,
+        valueClass,
+        ctxt.parser,
+        "Instantiation of $valueTypeDesc value failed for JSON property ${jsonProp.name} due to missing (therefore NULL) value for creator parameter ${paramDef.name} which is a non-nullable type",
+        jsonProp.fullName,
+    ).wrapWithPath(valueClass, jsonProp.name)
 
     private fun SettableBeanProperty.hasInjectableValueId(): Boolean = injectableValueId != null
 }
