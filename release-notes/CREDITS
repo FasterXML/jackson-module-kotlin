@@ -18,6 +18,11 @@ Authors:
 
 Contributors:
 
+# 3.4.0 (not yet released)
+
+Vadim Lazuk (@Inf1mum)
+* #1287: Consult DeserializationProblemHandler for illegal null creator parameters
+
 # 3.3.0 (07-Nov-2026)
 
 WrongWrong (@k163377)
