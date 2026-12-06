@@ -28,7 +28,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       java_versions: '["17", "21", "25", "27"]'
-      kotlin_versions: '["2.2.21", "2.3.21", "2.4.21", "2.5.0-RC2"]'
+      kotlin_versions: '["2.2.21", "2.3.21", "2.4.21", "2.5.0"]'
       deploy_snapshot: ${{ github.event_name != 'pull_request' }}
       release_java_version: '17'
       release_kotlin_version: '2.2.21'
