@@ -27,6 +27,7 @@ Former maintainers:
 #1287: When a non-null creator parameter is missing or `null`,
  `DeserializationProblemHandler.handleInstantiationProblem` is now called,
  so that a handler can provide the instance instead of `KotlinInvalidNullException` being thrown.
+#1293: Minimum supported Kotlin version has been upgraded to 2.3.
 
 3.3.0 (07-Nov-2026)
 

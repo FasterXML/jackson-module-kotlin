@@ -23,6 +23,9 @@ Contributors:
 Vadim Lazuk (@Inf1mum)
 * #1287: Consult DeserializationProblemHandler for illegal null creator parameters
 
+WrongWrong (@k163377)
+* #1293: Update Kotlin version to 2.3
+
 # 3.3.0 (07-Nov-2026)
 
 WrongWrong (@k163377)
