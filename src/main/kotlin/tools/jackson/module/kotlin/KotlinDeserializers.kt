@@ -19,7 +19,6 @@ import java.lang.reflect.Modifier
 import java.util.UUID
 import kotlin.reflect.full.primaryConstructor
 import kotlin.reflect.jvm.javaMethod
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant as KotlinInstant
 import kotlin.time.Duration as KotlinDuration
 
@@ -257,7 +256,6 @@ private fun findValueCreator(type: JavaType, clazz: Class<*>): Method? {
     return clazz.kotlin.primaryConstructor?.javaMethod
 }
 
-@OptIn(ExperimentalTime::class)
 internal class KotlinDeserializers(
     private val cache: ReflectionCache,
     private val useJavaDurationConversion: Boolean,
