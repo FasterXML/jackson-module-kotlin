@@ -10,11 +10,9 @@ import tools.jackson.module.kotlin.kotlinModule
 import tools.jackson.module.kotlin.readValue
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.time.ExperimentalTime
 import java.time.Instant as JavaInstant
 import kotlin.time.Instant as KotlinInstant
 
-@OptIn(ExperimentalTime::class)
 class InstantTests {
     private val mapperBuilder = JsonMapper.builder()
         .addModule(kotlinModule { enable(KotlinFeature.UseJavaInstantConversion) })

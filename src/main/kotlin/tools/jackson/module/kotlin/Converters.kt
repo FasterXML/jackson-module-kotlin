@@ -13,7 +13,6 @@ import java.lang.invoke.MethodType
 import java.lang.reflect.Method
 import java.lang.reflect.Type
 import java.util.UUID
-import kotlin.time.ExperimentalTime
 import kotlin.time.toJavaDuration
 import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinDuration
@@ -56,12 +55,10 @@ internal object JavaToKotlinDurationConverter : StdConverter<JavaDuration, Kotli
     }
 }
 
-@OptIn(ExperimentalTime::class)
 internal object KotlinToJavaInstantConverter : StdConverter<KotlinInstant, JavaInstant>() {
     override fun convert(value: KotlinInstant) = value.toJavaInstant()
 }
 
-@OptIn(ExperimentalTime::class)
 internal object JavaToKotlinInstantConverter : StdConverter<JavaInstant, KotlinInstant>() {
     override fun convert(value: JavaInstant) = value.toKotlinInstant()
 
