@@ -42,28 +42,42 @@ permissions:
 
 env:
   # 'actions/cache' restores an entry only with the exact paths it was saved
-  # with, so both jobs take them from here.
+  # with, so both jobs take them from here. Snapshots are left out: see
+  # 'prime-cache'.
   MAVEN_CACHE_PATH: |
     ~/.m2/repository
+    !~/.m2/repository/**/*-SNAPSHOT
     ~/.m2/wrapper
+  # Name of the artifact that hands the snapshots from 'prime-cache' to the
+  # matrix jobs.
+  SNAPSHOTS_ARTIFACT: maven-snapshots
 
 jobs:
   # Every matrix job needs the same artifacts from Maven Central, and when all of
   # them request those at once, Central answers part of the burst with 429 (Too
   # Many Requests). This job resolves what every matrix job resolves, once, and
-  # hands it to them as a cache entry. What only the release build uses is left
-  # to that single job.
+  # hands it to them. What only the release build uses is left to that single
+  # job.
   #
-  # What has to be resolved depends not only on the pom but also on the
-  # 'kotlin_versions' input and on the parent pom snapshots, so no key computed
-  # beforehand can tell whether an entry is complete. The key is computed from
-  # what the local repository holds after resolving instead, and a new entry is
-  # saved whenever that differs from the restored one. The key prefix, taken
-  # from the pom and the Maven wrapper, only picks the entry to start from: when
-  # it changes, resolution starts from an empty repository, which drops
-  # artifacts that are no longer used.
+  # Released artifacts go into a cache entry. What has to be resolved depends
+  # not only on the pom but also on the 'kotlin_versions' input and on the
+  # parent pom snapshots, so no key computed beforehand can tell whether an
+  # entry is complete. The key is computed from what the local repository holds
+  # after resolving instead, and a new entry is saved whenever that differs from
+  # the restored one. The key prefix, taken from the pom and the Maven wrapper,
+  # only picks the entry to start from: when it changes, resolution starts from
+  # an empty repository, which drops artifacts that are no longer used.
+  #
+  # Snapshots are kept out of the cache entry and its key. Every upstream push
+  # publishes new ones, and when they were cached, each databind push saved
+  # another full copy of the repository, which filled the repository's cache
+  # quota within days and evicted the entries of other branches. They are
+  # handed to the matrix jobs as an artifact of this run instead, so they are
+  # resolved anew on every run.
   prime-cache:
     runs-on: ubuntu-latest
+    # A run takes a few minutes; this only stops a hung one.
+    timeout-minutes: 20
     outputs:
       cache-key-prefix: ${{ steps.prefix.outputs.prefix }}
       cache-key: ${{ steps.key.outputs.key }}
@@ -107,12 +121,32 @@ jobs:
         done
     - name: Compute the cache key
       id: key
-      # File names are enough to tell contents apart: a released artifact never
-      # changes, and a new snapshot gets a new timestamped file. '*.lastUpdated'
-      # files only record lookups, so they are left out.
+      # Covers what the cache entry holds, so snapshot directories are left
+      # out. File names are enough to tell contents apart, since a released
+      # artifact never changes. '*.lastUpdated' files only record lookups, so
+      # they are left out too.
       run: |
-        hash=$(find ~/.m2/repository ~/.m2/wrapper -type f ! -name '*.lastUpdated' | sort | sha256sum | cut -c1-16)
+        hash=$(find ~/.m2/repository ~/.m2/wrapper -type d -name '*-SNAPSHOT' -prune \
+          -o -type f ! -name '*.lastUpdated' -print | sort | sha256sum | cut -c1-16)
         echo "key=${{ steps.prefix.outputs.prefix }}$hash" >> "$GITHUB_OUTPUT"
+    - name: Pack the snapshots
+      # A single archive keeps the paths relative to the local repository,
+      # which uploading the directories themselves would not. It is empty when
+      # nothing resolved is a snapshot.
+      run: |
+        cd ~/.m2/repository
+        find . -type d -name '*-SNAPSHOT' -prune -print \
+          | tar -cf "$RUNNER_TEMP/snapshots.tar" --exclude='*.lastUpdated' -T -
+        echo "Snapshot jars packed: $(tar -tf "$RUNNER_TEMP/snapshots.tar" | grep -c '\.jar$' || true)"
+    - name: Upload the snapshots
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ env.SNAPSHOTS_ARTIFACT }}
+        path: ${{ runner.temp }}/snapshots.tar
+        # Only the matrix jobs of this run read it.
+        retention-days: 1
+        # A re-run of this job uploads it again.
+        overwrite: true
     - name: Save the Maven cache
       if: ${{ steps.key.outputs.key != steps.restore.outputs.cache-matched-key }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -121,10 +155,12 @@ jobs:
         key: ${{ steps.key.outputs.key }}
 
   # Runs on what 'prime-cache' resolved, snapshots included: every Maven call
-  # passes '$SNAPSHOT_FLAG', which is '-nsu' unless that cache entry is missing.
+  # passes '-nsu', so all jobs of a run build against the same snapshots.
   build:
     needs: prime-cache
     runs-on: ubuntu-latest
+    # A job takes a few minutes; this only stops a hung one.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -161,32 +197,33 @@ jobs:
         # Only used when the entry 'prime-cache' named is missing, e.g. because
         # saving it failed. Whatever the older entry lacks is then downloaded.
         restore-keys: ${{ needs.prime-cache.outputs.cache-key-prefix }}
-    - name: Choose how to update snapshots
-      # On an exact hit, '-nsu' keeps the job on the snapshots 'prime-cache'
-      # resolved. An older entry can hold older snapshots, so then '-U' looks
-      # for newer ones, as 'prime-cache' does.
+    - name: Report a missing cache entry
+      if: ${{ steps.restore.outputs.cache-hit != 'true' }}
+      run: echo "::warning::Cache entry '${{ needs.prime-cache.outputs.cache-key }}' was not found, so this job downloads the released artifacts it lacks."
+    - name: Download the snapshots
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ env.SNAPSHOTS_ARTIFACT }}
+        path: ${{ runner.temp }}
+    - name: Unpack the snapshots
       run: |
-        if [ '${{ steps.restore.outputs.cache-hit }}' = 'true' ]; then
-          echo 'SNAPSHOT_FLAG=-nsu' >> "$GITHUB_ENV"
-        else
-          echo "::warning::Cache entry '${{ needs.prime-cache.outputs.cache-key }}' was not found, so this job resolves on its own."
-          echo 'SNAPSHOT_FLAG=-U' >> "$GITHUB_ENV"
-        fi
+        mkdir -p ~/.m2/repository
+        tar -xf "$RUNNER_TEMP/snapshots.tar" -C ~/.m2/repository
 
     - name: Build
       # Note: build separately first using default kotlin-core
-      run: ./mvnw -B -q -ff -ntp $SNAPSHOT_FLAG -DskipTests clean package
+      run: ./mvnw -B -q -ff -ntp -nsu -DskipTests clean package
     - name: Test
       # Note: actual testing should use matrix kotlin-core version (note: MUST specify test phase)
-      run: ./mvnw -B -q -ff -ntp $SNAPSHOT_FLAG -Dversion.kotlin=${{ matrix.kotlin_version }} surefire:test
+      run: ./mvnw -B -q -ff -ntp -nsu -Dversion.kotlin=${{ matrix.kotlin_version }} surefire:test
     - name: Extract project Maven version
       id: projectVersion
       if: ${{ env.RELEASE_BUILD == 'true' }}
-      run: echo "version=$(./mvnw $SNAPSHOT_FLAG org.apache.maven.plugins:maven-help-plugin:3.6.0:evaluate -DforceStdout -Dexpression=project.version -q)" >> $GITHUB_OUTPUT
+      run: echo "version=$(./mvnw -nsu org.apache.maven.plugins:maven-help-plugin:3.6.0:evaluate -DforceStdout -Dexpression=project.version -q)" >> $GITHUB_OUTPUT
     - name: Deploy snapshot
       if: ${{ env.RELEASE_BUILD == 'true' && endsWith(steps.projectVersion.outputs.version, '-SNAPSHOT') }}
       env:
         CI_DEPLOY_USERNAME: ${{ secrets.CENTRAL_DEPLOY_USERNAME }}
         CI_DEPLOY_PASSWORD: ${{ secrets.CENTRAL_DEPLOY_PASSWORD }}
         # MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-      run: ./mvnw -B -q -ff -DskipTests -ntp $SNAPSHOT_FLAG source:jar deploy
+      run: ./mvnw -B -q -ff -DskipTests -ntp -nsu source:jar deploy
