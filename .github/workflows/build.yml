@@ -219,7 +219,15 @@ jobs:
     - name: Extract project Maven version
       id: projectVersion
       if: ${{ env.RELEASE_BUILD == 'true' }}
-      run: echo "version=$(./mvnw -nsu org.apache.maven.plugins:maven-help-plugin:3.6.0:evaluate -DforceStdout -Dexpression=project.version -q)" >> $GITHUB_OUTPUT
+      # Maven logs to stdout, so when it fails, what was captured is its error
+      # output: print that instead of writing it to '$GITHUB_OUTPUT', which
+      # would fail the step without saying why.
+      run: |
+        if ! version=$(./mvnw -B -nsu org.apache.maven.plugins:maven-help-plugin:3.6.0:evaluate -DforceStdout -Dexpression=project.version -q); then
+          echo "$version"
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
     - name: Deploy snapshot
       if: ${{ env.RELEASE_BUILD == 'true' && endsWith(steps.projectVersion.outputs.version, '-SNAPSHOT') }}
       env:
