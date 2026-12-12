@@ -214,8 +214,22 @@ jobs:
       # Note: build separately first using default kotlin-core
       run: ./mvnw -B -q -ff -ntp -nsu -DskipTests clean package
     - name: Test
+      id: test
       # Note: actual testing should use matrix kotlin-core version (note: MUST specify test phase)
       run: ./mvnw -B -q -ff -ntp -nsu -Dversion.kotlin=${{ matrix.kotlin_version }} surefire:test
+    - name: Upload test reports
+      # The log has only Maven's summary of a failed test; the reports hold its
+      # full output and stack trace.
+      if: ${{ failure() && steps.test.outcome == 'failure' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: surefire-reports-jdk${{ matrix.java_version }}-kotlin${{ matrix.kotlin_version }}
+        path: target/surefire-reports/
+        retention-days: 7
+        # Nothing to upload when Surefire did not get as far as writing reports.
+        if-no-files-found: ignore
+        # A re-run of this job uploads them again.
+        overwrite: true
     - name: Extract project Maven version
       id: projectVersion
       if: ${{ env.RELEASE_BUILD == 'true' }}
