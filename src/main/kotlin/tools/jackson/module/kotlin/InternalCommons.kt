@@ -19,6 +19,11 @@ internal val defaultConstructorMarker: Class<*> by lazy {
     Class.forName("kotlin.jvm.internal.DefaultConstructorMarker")
 }
 
+// The type returned by `generateSequence(...).iterator()`. It is package-private in kotlin-stdlib and cannot be referenced directly.
+internal val generatorSequenceIteratorClass: Class<*> by lazy {
+    Class.forName("kotlin.sequences.GeneratorSequence\$iterator\$1")
+}
+
 internal fun JacksonException.wrapWithPath(refFrom: Any?, refFieldName: String) = JacksonException.wrapWithPath(this, refFrom, refFieldName)
 internal fun JacksonException.wrapWithPath(refFrom: Any?, index: Int) = JacksonException.wrapWithPath(this, refFrom, index)
 
