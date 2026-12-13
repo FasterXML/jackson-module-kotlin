@@ -32,6 +32,23 @@ internal class SequenceToIteratorConverter(private val input: JavaType) : StdCon
         ?: typeFactory.constructType(Iterator::class.java)
 }
 
+// kotlin-stdlib's `ArrayIterator` (the type returned by `Array.iterator()`) exposes a public
+// `getArray` accessor, so bean-based lookup takes precedence over databind's add-on `Iterator`
+// lookup and the iterator is serialized as `{"array": [...]}` (GH #674).
+// Report it as an `Iterator` just like `Sequence`, so that it is serialized
+// as an array of the remaining elements.
+// The class is package-private, so it cannot be specified as a type parameter.
+internal class ArrayIteratorToIteratorConverter(private val input: JavaType) : StdConverter<Any, Iterator<*>>() {
+    @Suppress("UNCHECKED_CAST")
+    override fun convert(value: Any): Iterator<*> = value as Iterator<*>
+
+    override fun getInputType(typeFactory: TypeFactory): JavaType = input
+    // element-type may not be obtained, so a null check is required
+    override fun getOutputType(typeFactory: TypeFactory): JavaType = input.containedType(0)
+        ?.let { typeFactory.constructCollectionLikeType(Iterator::class.java, it) }
+        ?: typeFactory.constructType(Iterator::class.java)
+}
+
 internal object KotlinDurationValueToJavaDurationConverter : StdConverter<Long, JavaDuration>() {
     private val boxConverter by lazy { LongValueClassBoxConverter(KotlinDuration::class.java) }
 

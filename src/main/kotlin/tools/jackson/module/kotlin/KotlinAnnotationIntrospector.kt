@@ -38,6 +38,7 @@ internal class KotlinAnnotationIntrospector(
 
     private fun lookupKotlinTypeConverter(a: AnnotatedClass) = when {
         Sequence::class.java.isAssignableFrom(a.rawType) -> SequenceToIteratorConverter(a.type)
+        a.rawType == arrayIteratorClass -> ArrayIteratorToIteratorConverter(a.type)
         Duration::class.java == a.rawType -> KotlinToJavaDurationConverter.takeIf { useJavaDurationConversion }
         Instant::class.java == a.rawType -> KotlinToJavaInstantConverter.takeIf { useJavaInstantConversion }
         else -> null
