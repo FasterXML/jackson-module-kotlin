@@ -24,6 +24,10 @@ Co-maintainers:
 
 No changes since 2.21
 
+2.21.10 (12-Dec-2026)
+
+No changes since 2.21.9
+
 2.21.9 (24-Nov-2026)
 
 #1268: Fixed a problem where serializing a property whose type is a value class without `@JvmInline`
