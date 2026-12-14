@@ -19,6 +19,11 @@ internal val defaultConstructorMarker: Class<*> by lazy {
     Class.forName("kotlin.jvm.internal.DefaultConstructorMarker")
 }
 
+// The type returned by `Array.iterator()`. It is package-private in kotlin-stdlib and cannot be referenced directly.
+internal val arrayIteratorClass: Class<*> by lazy {
+    Class.forName("kotlin.jvm.internal.ArrayIterator")
+}
+
 internal fun JacksonException.wrapWithPath(refFrom: Any?, refFieldName: String) = JacksonException.wrapWithPath(this, refFrom, refFieldName)
 internal fun JacksonException.wrapWithPath(refFrom: Any?, index: Int) = JacksonException.wrapWithPath(this, refFrom, index)
 
