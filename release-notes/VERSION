@@ -29,6 +29,10 @@ Former maintainers:
  so that a handler can provide the instance instead of `KotlinInvalidNullException` being thrown.
 #1293: Minimum supported Kotlin version has been upgraded to 2.3.
 
+3.3.1 (13-Dec-2026)
+
+No changes since 3.3.0
+
 3.3.0 (07-Nov-2026)
 
 #1185: Minimum supported Kotlin version has been upgraded to 2.2.
@@ -55,6 +59,10 @@ No changes since 3.2.0
 
 #1164: The `UseJavaInstantConversion` feature has been added to support serialization/deserialization of `kotlin.time.Instant`.
 #1113: The deprecated `NewStrictNullChecks` option has been removed and unified under the `StrictNullChecks` option.
+
+3.1.10 (13-Dec-2026)
+
+No changes since 3.1.9
 
 3.1.9 (24-Nov-2026)
 
