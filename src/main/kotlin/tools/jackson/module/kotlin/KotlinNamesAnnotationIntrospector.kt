@@ -1,5 +1,6 @@
 package tools.jackson.module.kotlin
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.annotation.JsonSetter
 import com.fasterxml.jackson.annotation.Nulls
@@ -15,6 +16,7 @@ import tools.jackson.databind.introspect.AnnotatedMethod
 import tools.jackson.databind.introspect.AnnotatedParameter
 import tools.jackson.databind.introspect.NopAnnotationIntrospector
 import tools.jackson.databind.introspect.PotentialCreator
+import tools.jackson.databind.introspect.VisibilityChecker
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -154,6 +156,27 @@ internal class KotlinNamesAnnotationIntrospector(
         }
     }
 
+    // Some Iterator implementations of kotlin-stdlib expose public getters although they are not meant to be beans
+    // (e.g. `getArray` of the Iterator returned by `Array.iterator()`),
+    // and databind handles a class as an Iterator only if no property is found on it.
+    // Without auto-detection, they are serialized as arrays just like any other Iterator.
+    // Mapper-wide visibility settings do not apply to them either, as is the case with JDK classes.
+    // This introspector has the lowest precedence,
+    // so an explicit `JsonAutoDetect` (e.g. from a mix-in) still takes effect.
+    // @see #674
+    override fun findAutoDetectVisibility(
+        config: MapperConfig<*>,
+        ac: AnnotatedClass,
+        checker: VisibilityChecker
+    ): VisibilityChecker = if (ac.rawType.isKotlinStdlibIterator()) {
+        checker
+            .withGetterVisibility(JsonAutoDetect.Visibility.NONE)
+            .withIsGetterVisibility(JsonAutoDetect.Visibility.NONE)
+            .withFieldVisibility(JsonAutoDetect.Visibility.NONE)
+    } else {
+        checker
+    }
+
     // since 2.4
     override fun findImplicitPropertyName(config: MapperConfig<*>, member: AnnotatedMember): String? {
         if (!member.declaringClass.isKotlinClass()) return null
@@ -259,3 +282,10 @@ private fun KFunction<*>.isPossibleSingleString(propertyNames: Set<String>): Boo
         && it.type.javaType == String::class.java
         && !it.hasAnnotation<JsonProperty>()
 } == true
+
+// Whether this is an Iterator implementation of kotlin-stdlib.
+// Its concrete implementations are private, internal or anonymous classes,
+// so they are identified by the `kotlin` package rather than by class name.
+// The Iterator check comes first because it rules out almost every class at once.
+private fun Class<*>.isKotlinStdlibIterator(): Boolean =
+    Iterator::class.java.isAssignableFrom(this) && name.startsWith("kotlin.")
