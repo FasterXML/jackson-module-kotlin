@@ -6,8 +6,16 @@ import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.DatabindException
 import tools.jackson.databind.node.NullNode
 import java.io.StringReader
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class ReadValueTest {
+    @Test
+    fun readGenericValueFromPath() {
+        val src = createTempJson("[1, 2]").toPath()
+        assertEquals(listOf(1L, 2L), defaultMapper.readValue<List<Long>>(src))
+    }
+
     @Nested
     inner class CheckTypeMismatchTest {
         @Test
@@ -21,6 +29,15 @@ class ReadValueTest {
         @Test
         fun file() {
             val src = createTempJson("null")
+            assertThrows<DatabindException> {
+                defaultMapper.readValue<String>(src)
+            }
+        }
+
+        @Test
+        fun path() {
+            val src = createTempJson("null").toPath()
+            assertNull(defaultMapper.readValue<String?>(src))
             assertThrows<DatabindException> {
                 defaultMapper.readValue<String>(src)
             }
