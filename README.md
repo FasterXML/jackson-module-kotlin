@@ -114,7 +114,7 @@ Since their type parameters are reified, `Class` and `TypeReference` do not need
 | `ObjectReader` | `readValueTyped`, `readValuesTyped`, `treeToValue`       |
 
 `ObjectMapper.readValue` accepts the same sources as the original,
-namely `JsonParser`, `File`, `String`, `Reader`, `InputStream` and `ByteArray`.
+namely `JsonParser`, `File`, `Path`, `String`, `Reader`, `InputStream` and `ByteArray`.
 
 Note that these are not merely shorthands: since 2.19.0,
 most of them check the deserialized value to preserve `Kotlin` null safety.  

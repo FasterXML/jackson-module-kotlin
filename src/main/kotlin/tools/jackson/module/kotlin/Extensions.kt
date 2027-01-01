@@ -23,6 +23,7 @@ import java.io.Reader
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.net.URL
+import java.nio.file.Path
 import java.util.function.Consumer
 import kotlin.reflect.KClass
 
@@ -110,6 +111,17 @@ inline fun <reified T> ObjectMapper.readValues(jp: JsonParser): MappingIterator<
  *   which indicates that [ObjectMapper] is incorrectly customized.
  */
 inline fun <reified T> ObjectMapper.readValue(src: File): T = readValue(src, jacksonTypeRef<T>()).checkTypeMismatch()
+
+/**
+ * Shorthand for [ObjectMapper.readValue], which additionally preserves `Kotlin` null safety.
+ *
+ * @throws DatabindException if [T] is non-null but `null` was deserialized.
+ *   Returning it as-is would silently break null safety, so it is reported as an error instead.
+ *   Also thrown if the deserialized value is of a type unrelated to [T],
+ *   which indicates that [ObjectMapper] is incorrectly customized.
+ */
+inline fun <reified T> ObjectMapper.readValue(src: Path): T = readValue(src, jacksonTypeRef<T>())
+    .checkTypeMismatch()
 
 /**
  * Shorthand for [ObjectMapper.readValue], which additionally preserves `Kotlin` null safety.
