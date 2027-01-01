@@ -23,6 +23,9 @@ Contributors:
 Vadim Lazuk (@Inf1mum)
 * #1287: Consult DeserializationProblemHandler for illegal null creator parameters
 
+Stefan Creanga (@stefanraito)
+* #1305: Add a reified ObjectMapper.readValue overload for Path
+
 WrongWrong (@k163377)
 * #1293: Update Kotlin version to 2.3
 * #1302: Serialize Iterators of kotlin-stdlib as arrays instead of beans
