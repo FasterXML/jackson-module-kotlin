@@ -46,7 +46,6 @@ env:
   # 'prime-cache'.
   MAVEN_CACHE_PATH: |
     ~/.m2/repository
-    !~/.m2/repository/**/*-SNAPSHOT
     ~/.m2/wrapper
   # Name of the artifact that hands the snapshots from 'prime-cache' to the
   # matrix jobs.
@@ -147,6 +146,9 @@ jobs:
         retention-days: 1
         # A re-run of this job uploads it again.
         overwrite: true
+    - name: Remove the snapshots
+      # The cache entry holds released artifacts only.
+      run: find ~/.m2/repository -type d -name '*-SNAPSHOT' -prune -exec rm -rf {} +
     - name: Save the Maven cache
       if: ${{ steps.key.outputs.key != steps.restore.outputs.cache-matched-key }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
